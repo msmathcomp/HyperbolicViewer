@@ -4,164 +4,149 @@
 
 Build an interactive, self-contained **hyperbolic geometry explorer** as a static webpage
 (HTML + CSS + vanilla JavaScript only, **no backend, no build step**), hosted on
-**GitHub Pages**. Required features, in order:
+**GitHub Pages** at `https://github.com/msmathcomp/HyperbolicViewer`
+(live URL `https://msmathcomp.github.io/HyperbolicViewer/`).
 
-1. ✅ Poincaré disk model: place two interior points, draw the geodesic through them.
-2. ✅ Verify that points on a diameter are joined by a straight segment, and that all
-   other geodesics meet the boundary circle orthogonally.
+Required features:
+1. ✅ Poincaré disk model: place interior points, draw the geodesic through them.
+2. ✅ Verify points on a diameter are joined by a straight segment; other geodesics meet
+   the boundary orthogonally.
 3. ✅ Triangles with angle measurements.
-4. ⬜ Other models of hyperbolic space with a model switcher. **User decision: implement ALL
-   of them** — Beltrami–Klein disk, Poincaré upper half-plane, hyperboloid (Minkowski)
-   model, hemisphere model, band model, Gans model.
-5. ⬜ User also decided: **split files** (`index.html` + `style.css` + `app.js`).
+4. ✅ Model switcher with **all** models (user decision): Poincaré disk, Beltrami–Klein disk,
+   Poincaré upper half-plane, hyperboloid (Minkowski, 3D), hemisphere (3D), band (strip),
+   Gans. All implemented and tested.
 
-Working style agreed with the user: minimal working increments that can be tested and
-extended together.
+File layout (user decision): `index.html` + `style.css` + `app.js` in the repo root.
 
 ## Mathematical definitions, algorithms, assumptions, references
 
-All geometry is done in math coordinates (x right, y up) inside the unit disk; the single
-conversion pair `toPx`/`toMath` flips the y axis for the canvas.
+**Canonical model: hyperboloid (Minkowski).** All points A, B, C are stored canonically as
+`h = (x,y,z)` on the upper sheet `x²+y²−z² = −1, z > 0`, with Minkowski form
+`B(u,v) = ux·vx + uy·vy − uz·vz`.
 
-**Poincaré disk model.** Points `z=(x,y)`, `|z|<1`. Geodesics are diameters (lines through
-the origin) or circular arcs orthogonal to the boundary `|z|=1`, i.e. circles with center
-`c`, radius `r` satisfying `|c|² = r² + 1`.
-
-- **Geodesic through p, q** (`geodesicThrough`): from `|p−c|² = |c|²−1` get the linear
-  system `p·c = (|p|²+1)/2`, `q·c = (|q|²+1)/2`; solved by Cramer's rule with
-  `det = cross(p,q)`. If `|det| < 1e-12` the points are on a diameter → straight segment
-  (special case, includes any geodesic through the origin). Radius `r = √(|c|²−1)`.
-- **Boundary intersections** of the geodesic circle: foot at `c/|c|²`, half-chord
-  `h = √(1−1/|c|²)` along the unit perpendicular to `c`.
-- **Orthogonality check** (`boundaryAngle`): acute angle between the two circles'
-  tangent vectors at an intersection = `acos(|dot of radius directions|)`; 90° iff
-  orthogonal. This is the numerically robust check (see limitations).
-- **Hyperbolic distance**: `d(p,q) = arcosh(1 + 2|p−q|²/((1−|p|²)(1−|q|²)))`. Sanity value:
-  `d(0, t) = 2·artanh(t)`.
-- **Angles**: the disk model is conformal, so the hyperbolic angle at a vertex equals the
-  Euclidean angle between the geodesics' tangent vectors there. `tangentToward(g,p,q)`
-  orients the tangent using the sub-arc midpoint `arcMidpoint` (robust even when the chord
-  p−q is antipodal). `angleAt(p,q,r) = atan2(|cross(t1,t2)|, dot(t1,t2))` ∈ (0, π).
-- **Triangles** (`triangleData`): sides `a=d(B,C), b=d(C,A), c=d(A,B)`; angles
-  α,β,γ; sum Σ; **defect δ = π − Σ = area** (Gauss–Bonnet, curvature K = −1).
-- **Independent angle check** (`locAngle`): hyperbolic law of cosines
+- Distance: `d(u,v) = arcosh(−B(u,v))`, snapped to 0 when `−B ≤ 1 + 1e-12·max(1,|u|²,|v|²)`
+  (arcosh near 1 amplifies float64 noise: `arcosh(1+ε) ≈ √(2ε)`).
+- Geodesic from u toward v, parametrized by hyperbolic arc length t:
+  `x(t) = cosh(t)·u + sinh(t)·e2`, with `c = −B(u,v)`, `e2 = (v − c·u)/√(c²−1)`
+  (unit spacelike, `B(e2,u)=0`); `x(0)=u`, `x(arcosh c)=v`. All model views draw geodesics
+  by sampling this curve and projecting — one code path for every model.
+- Angle at u between geodesics to v, w: `acos(B(e2_uv, e2_uw))` (clamped to [−1,1]).
+- Triangles: sides `a=d(B,C)` etc.; angles α,β,γ; sum Σ; **defect δ = π − Σ = area**
+  (Gauss–Bonnet, K = −1). Independent check: hyperbolic law of cosines
   `cos α = (cosh b·cosh c − cosh a)/(sinh b·sinh c)`.
-- Canvas arc sweep is chosen by testing whether the arc midpoint lies inside the unit disk
-  (`normAng` helper); works because the circle is orthogonal to the boundary.
 
-**Planned model transforms** (same abstract hyperbolic plane, one registry entry per model):
-Klein `w = 2z/(1+|z|²)`; half-plane via Cayley transform; hyperboloid
-`x²+y²−z²=−1, z>0` with `z_disk = (x+iy)/(1+z)`; hemisphere (gnomonic); band strip
-`0<y<π`, metric `ds²=(dx²+dy²)/sin²y`; Gans (orthographic projection of hyperboloid).
-**Non-conformal models (Klein, Gans, band) need per-model angle computation from the
-metric — do NOT reuse Euclidean tangent angles there.** Verify each model against the
-hyperboloid model (distances via Minkowski inner product `arcosh(−⟨u,v⟩_M)`).
+**Model projections** (each model = pure map to/from H; all round-trip to < 1e-15):
 
-**References** (looked up during research): Wikipedia — Poincaré disk model, Beltrami–Klein
-model, Hyperboloid model, Hyperbolic geometry (models section: disk, half-plane, Klein,
-hyperboloid, hemisphere, band, Gans); malinc.se "Non-Euclidean Geometry: GeoGebra
-constructions in the Poincaré Disc".
+| model id | projection of h | notes |
+|---|---|---|
+| `poincare` | `d = (x+iy)/(1+z)` | stereographic; conformal; geodesics = diameters or arcs ⊥ boundary |
+| `klein` | `k = (x+iy)/z` | gnomonic; geodesics = straight chords; NOT conformal; `d = arcosh((1−p·q)/√((1−|p|²)(1−|q|²)))` |
+| `halfplane` | `ζ = i(1+d)/(1−d)` (Cayley of disk) | geodesics = vertical rays or semicircles centered on the real axis |
+| `band` | `(Re ζ, 2·arctan(Im ζ))` | strip `0<y<π`, metric `ds²=(dx²+dy²)/sin²y`; geodesics satisfy `(x−u₀)²+tan²(y/2)=R²` |
+| `gans` | `(x, y)` | orthographic onto xy-plane (whole plane, no finite boundary); geodesics = hyperbola branches `(nₓx+n_y y)² = n_z²(1+x²+y²)` |
+| `hyperboloid` | identity, drawn in rotatable 3D orthographic view | geodesics = plane sections through origin; clicks ray-cast onto the sheet |
+| `hemi` | `s = (2u,2v,1−|d|²)/(1+|d|²)` | inverse stereographic of disk onto upper unit hemisphere; geodesics = semicircles in vertical planes (⊥ equator) |
+
+Disk-specific analytic helpers (used by the disk "Checks"): geodesic circle through two
+disk points solves `p·c = (|p|²+1)/2`, `q·c = (|q|²+1)/2` (Cramer; `|det|<1e-12` ⇒ diameter),
+`r = √(|c|²−1)`, orthogonality invariant `|c|² = r² + 1`, boundary tangent angle = 90°.
+
+**References**: Wikipedia — Hyperbolic geometry (models section), Poincaré disk model,
+Beltrami–Klein model, Hyperboloid model; Math.SE "hemisphere model of hyperbolic space";
+malinc.se Poincaré-disc constructions; bulatov.org conformal models (band model).
 
 ## Architectural and implementation decisions
 
-- **Static, three files** in project root: `index.html` (markup + panel), `style.css`
-  (dark theme), `app.js` (all logic). GitHub Pages serves as-is; opening `index.html`
-  locally also works. User explicitly chose the split over a single file.
-- **Canvas 720×720 logical px**, center (360,360), `SCALE = 330` px/unit, DPR-aware
-  (`canvas.width = SIZE*DPR`, `ctx.setTransform`). All drawing in logical px.
-- **State**: module-level `A, B, C` (math coords). Points clamped to `|z| ≤ 0.995` so the
-  distance formula never divides by zero. Coincident points → "geodesic not unique".
-- **Interaction**: pointer events. Click places A, then B, then C; further clicks move the
-  nearest vertex; drag (within 18 px) moves a vertex. `contextmenu` suppressed.
-- **URL hash** (`#A=x,y;B=x,y;C=x,y`) syncs state via `history.replaceState` and is parsed
-  on load → shareable views. Deliberately cheap, works on static hosting.
-- **Self-tests run automatically on load** and via the "Run self-tests" button; output in
-  the panel `<pre id="testOut">`. Deterministic RNG `mulberry32(20240613)` so test
-  output is reproducible.
-- **Buttons**: Run self-tests, Random pair (A,B only), Random triangle (A,B,C), Clear.
-- Right-angle markers and the dashed extension circle are drawn only for the AB geodesic
-  (the "Checks" panel refers to AB).
+- **Canonical hyperboloid state + projection registry** (`MODELS` in `app.js`): distances,
+  angles, triangles are computed once, canonically, and are identical in every model —
+  cross-checked in self-tests (disk-Euclidean angle = Klein-lift angle = canonical angle).
+  This is why non-conformal models (Klein, Gans) still show correct angles.
+- Three files only (user decision). `app.js` sections: vector helpers → canonical
+  hyperboloid math → projections → disk analytic helpers → model registry (2D via
+  `def2D`, 3D via `def3D` with camera) → state/hash → drawing → panel → self-tests →
+  interaction → init.
+- Canvas 720×720 logical px, DPR-aware. 2D models fit a `view` rectangle with uniform
+  scale; y-up math coords, y flipped at draw time. 3D models share a rotatable camera
+  (`cam.rx/ry`, orthographic, drag background to rotate; click ray-casts onto the surface).
+- State: `A, B, C` canonical hyperboloid points; `curModel` id. URL hash
+  `#m=<model>;A=x,y;B=x,y;C=x,y` stores **disk coordinates** (model-independent), parsed on
+  load — shareable links that restore model + points.
+- Interaction: click places A, B, C in order, then moves the nearest vertex; drag moves a
+  vertex (2D: unproject click; 3D: ray-cast). 2D models clamp clicks into the domain
+  (`clampM`: disk/Klein |z|≤0.995, half-plane v≥1e-4, band 0<y<π, Gans ±2.9).
+- Geodesics drawn by sampling `x(t)`, t∈[−6, d+6], clipped to the model domain; triangle
+  edges are the t∈[0,d] sub-samples (highlighted). Angle arcs drawn from projected tangent
+  directions `projectPx(h + 0.05·e2) − projectPx(h)`.
+- Self-tests auto-run on load and via button; deterministic RNG `mulberry32(20240613)`.
+- Hemisphere model choice: inverse-stereographic image of the disk (Wikipedia's hemisphere
+  model, geodesics ⊥ equator) — NOT the radial hyperboloid projection; both appear in the
+  literature, this one keeps "boundary = equator".
 
 ## Code organization
 
-`app.js` sections, top to bottom: constants/view setup → coordinate helpers → core math
-(`geodesicThrough`, `boundaryAngle`, `hypDistance`, `arcMidpoint`, `tangentToward`,
-`angleAt`, `triangleData`, `locAngle`) → state + hash → drawing (`draw`,
-`drawOneGeodesic`, `drawRightAngleMark`, `drawAngleArc`, point/label helpers) → panel
-(`updatePanel`) → self-tests (`runSelfTests`) → pointer interaction + buttons → init.
-Panel element IDs: `ptA/ptB/ptC`, `gType/gCenter/gRadius/gOrtho/gAngle/gDist`,
-`chkDiameter/chkOrtho`, `triSides/triAngles/triSum/triDefect/triArea/triLOC`,
-`btnTests/btnRandom/btnTri/btnClear`, `testOut`, canvas `#view`.
+- `index.html`: header with `<select id="modelSel">` (7 models), canvas `#view`, aside
+  panel. Panel ids: `ptA/ptB/ptC`, `gType`, `gDist`, `modelChecks`, `triSides/triAngles/
+  triSum/triDefect/triArea/triLOC/triX`, `btnTests/btnRandom/btnTri/btnClear`, `testOut`.
+- `style.css`: dark theme, select styling.
+- `app.js`: everything else (see section map above).
 
 ## Development plan
 
-**Completed and tested** (see "Correctness criteria" for how):
-- Poincaré disk: place/drag up to 3 points; geodesic through A,B (diameter vs arc);
-  live Checks panel (diameter ⇒ straight segment; arc ⇒ 90° tangent angle at both
-  boundary points); dashed full circle + center `c` + right-angle markers for AB;
-  hyperbolic distance readout; URL hash round-trip; 17 self-tests.
-- Triangle mode: 3 geodesics, highlighted edges, angle arcs + labels α,β,γ, side
-  lengths, angle sum, defect = area, live law-of-cosines cross-check.
+**Completed and tested** (33/33 self-tests pass, headless):
+- Poincaré disk: geodesics, diameter/orthogonality checks (dashed full circle, center `c`,
+  right-angle markers at boundary), triangle with angles/defect/area.
+- All 7 models with switcher; per-model "Model checks" rows in the panel; cross-model
+  angle agreement (triX row).
+- 3D rotatable views for hyperboloid and hemisphere with ray-cast point placement.
 
-**Outstanding**:
-1. Model switcher (dropdown) + per-model rendering and self-tests for: Klein disk,
-   Poincaré half-plane, hyperboloid, hemisphere, band, Gans. User chose ALL.
-2. Per-model angle computation for non-conformal models; cross-verify every model's
-   distances/angles against the hyperboloid model.
-3. Optional ideas floated to user (not yet approved/implemented): isometries as Möbius
-   transformations with a slider, hyperbolic grid overlays ({7,3} tiling, horocycles),
-   side-by-side dual-model view, reflect-across-geodesic button.
+**Outstanding / optional**:
+- Isometries as Möbius/Lorentz transformations with a slider; hyperbolic grid overlays
+  ({7,3} tiling, horocycles); side-by-side dual-model view; reflect-across-geodesic button.
+  (Floated to user, not yet requested.)
 
 ## Known bugs, limitations, unresolved questions
 
-- **Catastrophic cancellation for near-diameter pairs**: when `|cross(p,q)|` is tiny but
-  above the 1e-12 threshold, `r` can be ~1e9+ and `|c|²−r²` loses the "−1" in float64
-  (measured error = 1 at r≈1e9). Drawing and the tangent-angle check stay accurate; only
-  the `|c|²−r²` readout degrades, so its tolerance is scaled by `|c|²`
-  (`1e-12·max(1, d2)` in `updatePanel`). At r ≳ 1e15 the arc itself may render poorly —
-  untested visually.
-- **Verification so far is headless only**: the page was executed in a JS sandbox with a
-  stubbed DOM (see Testing), not in a real browser; a visual check in a browser is still
-  recommended. (Starting a localhost server was blocked by sandbox policy.)
-- Coincident vertices make the triangle degenerate — panel shows "degenerate"; the AB
-  geodesic shows "points coincide".
-- Angle-arc labels use a fixed 26 px radius; very small angles may overlap labels.
-- Unresolved: UI for the model switcher (single dropdown vs. tabs with side-by-side
-  models); whether to add the optional features above.
+- **Catastrophic cancellation for near-diameter disk pairs**: `|c|²−r²` loses the "−1" when
+  r ≳ 1e9 (measured error = 1); the disk panel scales the tolerance by `|c|²` and the
+  robust check is the 90° tangent angle. At r ≳ 1e15 the arc itself may render poorly
+  (untested visually).
+- **Hyperboloid ray-cast**: pixels whose ray misses the sheet (e.g. near screen center with
+  the default camera, inside the asymptotic cone) place nothing — geometrically correct.
+  The saddle shape can give two hits along a ray; the nearest (visible) one is used.
+- **Verification is headless only**: the page was executed in a JS sandbox with a stubbed
+  DOM (all 33 self-tests + simulated clicks/drags/model switches), not a real browser.
+  A visual pass in a real browser is still recommended. (Starting a localhost server was
+  blocked by sandbox policy.)
+- `distH` snaps distances below ~1e-7·scale to 0 (float64 resolution limit of arcosh near 1).
+- Angle-arc labels use a fixed 26 px radius; tiny angles may overlap labels.
 
 ## Mathematical correctness criteria and testing procedures
 
-Criteria (all currently enforced by `runSelfTests`, 17 assertions, all passing):
-1. Diameter pairs (`|cross|<1e-12`, incl. a point at the origin) classify as
-   `type:'diameter'`.
-2. For 50 random non-diameter pairs: `|c|²−r²−1| < 1e-9`; both points lie on the circle
-   (`| |p−c|−r | < 1e-9`); boundary intersections satisfy `|z|=1` to 1e-12; tangent angle at
-   both boundary intersections = 90° within 1e-9 rad.
-3. Distance: `d(0,(0.5,0)) = 2·artanh(0.5)` to 1e-12; symmetric; `d(p,p)=0`.
-4. For 30 random triangles: measured angles match the hyperbolic law of cosines
-   (< 1e-9 rad); angle sum < π; defect > 0.
-5. Euclidean limit: a triangle of size 1e-3 near the origin has angle sum within 1e-5 of π.
+`runSelfTests()` in `app.js` — currently **33 assertions, all passing**. Groups:
+canonical shell/distance/angle consistency (vs disk and Klein formulas); projection
+round-trips for all 2D models + hemisphere; disk diameter classification, orthogonality
+invariant, incidence, boundary points on |z|=1, 90° tangent angles, `d(O,(0.5,0)) =
+2·artanh(0.5)`; Klein chord straightness + boundary ends; half-plane vertical/semicircle
+fit (center on real axis); band containment + map-back circle; Gans hyperbola conic;
+hyperboloid shell (relative error) + plane-through-origin; hemisphere unit sphere +
+vertical plane; triangles vs law of cosines, sum < π, defect > 0, Euclidean limit.
 
-**How to test**: open `index.html` in a browser → self-tests auto-run and print into the
-panel (expect `17 passed, 0 failed`); or click "Run self-tests". Headless procedure used
-during development: load `app.js` source, wrap with
+**How to test**: open `index.html` in a browser → self-tests auto-run into the panel
+(expect `33 passed, 0 failed`), or click "Run self-tests". Headless procedure: load
+`app.js`, wrap with
 `new Function('document','window','location','history', src + ';return {runSelfTests, ...}')`
-with stubbed DOM (canvas 2D context as a no-op Proxy, element stubs recording listeners
-and textContent/innerHTML), call `runSelfTests()`, and dispatch synthetic
-`pointerdown/pointerup` events to simulate clicks/drags. Run with the `run_typescript`
-sandbox tool or `node` with a small harness.
+with a stubbed DOM (canvas 2D context as no-op Proxy, element stubs recording listeners and
+textContent/innerHTML, `getElementById` returning stubs), call `runSelfTests()`, and
+dispatch synthetic pointer events to simulate clicks/drags. Run via the `run_typescript`
+sandbox tool.
 
 ## Running, testing, deploying
 
-- **Run locally**: open `index.html` in any browser (double-click / `file://` works —
-  no server needed). Or serve statically if desired (e.g. `python3 -m http.server`).
-- **Test**: in-page self-tests (above); optionally the headless harness described above.
-- **Deploy**: the folder is a git repo on branch `main` with remote
-  `origin = https://github.com/msmathcomp/HyperbolicViewer.git` (local commit rebased on top
-  of the repo's initial README commit). Push with `git push -u origin main` (needs a PAT /
-  `gh auth login` / SSH key — password auth is disabled), then enable Pages via repo
-  Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`. Site URL:
-  `https://msmathcomp.github.io/HyperbolicViewer/`. Later changes: edit, commit, push —
-  Pages redeploys automatically. No build step; `index.html` is the entry point.
-- **Editing**: keep this file current after significant tasks — record what is implemented
-  and tested vs. planned, and keep the self-test count in sync with `runSelfTests`.
+- **Run locally**: open `index.html` in any browser (`file://` works, no server needed).
+- **Test**: in-page self-tests (above) or the headless harness.
+- **Deploy**: repo `https://github.com/msmathcomp/HyperbolicViewer`, branch `main`, remote
+  `origin`. Workflow: edit → `git add -A && git commit && git push`. Pages is enabled via
+  repo Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`; site at
+  `https://msmathcomp.github.io/HyperbolicViewer/` (index.html at root, no build step).
+- **Editing**: keep this file current after significant tasks — record implemented+tested
+  vs. planned, and keep the self-test count (currently 33) in sync with `runSelfTests`.
