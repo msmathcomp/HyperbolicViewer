@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperbolic Geometry Explorer — Poincaré Disk</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Hyperbolic Geometry Explorer</h1>
+  <span class="model-tag">Poincaré disk model</span>
+  <span class="hint">Click inside the disk to place A, then B, then C; click again to move the nearest vertex. Drag vertices to adjust.</span>
+</header>
+<main>
+  <div class="canvas-wrap"><canvas id="view"></canvas></div>
+  <aside>
+    <h2>Points</h2>
+    <table>
+      <tr><td class="k">A</td><td id="ptA">—</td></tr>
+      <tr><td class="k">B</td><td id="ptB">—</td></tr>
+      <tr><td class="k">C</td><td id="ptC">—</td></tr>
+    </table>
+    <h2>Geodesic through A and B</h2>
+    <table>
+      <tr><td class="k">type</td><td id="gType">—</td></tr>
+      <tr><td class="k">center c</td><td id="gCenter">—</td></tr>
+      <tr><td class="k">radius r</td><td id="gRadius">—</td></tr>
+      <tr><td class="k">|c|² − r²</td><td id="gOrtho">—</td></tr>
+      <tr><td class="k">angle at boundary</td><td id="gAngle">—</td></tr>
+      <tr><td class="k">d(A,B)</td><td id="gDist">—</td></tr>
+    </table>
+    <h2>Checks</h2>
+    <table>
+      <tr><td class="k">diameter ⇒ straight segment</td><td id="chkDiameter">—</td></tr>
+      <tr><td class="k">arc ⇒ orthogonal to boundary</td><td id="chkOrtho">—</td></tr>
+    </table>
+    <h2>Triangle ABC</h2>
+    <table>
+      <tr><td class="k">sides a=|BC| etc.</td><td id="triSides">—</td></tr>
+      <tr><td class="k">angles α,β,γ</td><td id="triAngles">—</td></tr>
+      <tr><td class="k">angle sum</td><td id="triSum">—</td></tr>
+      <tr><td class="k">defect δ = π−Σ</td><td id="triDefect">—</td></tr>
+      <tr><td class="k">area (K = −1)</td><td id="triArea">—</td></tr>
+      <tr><td class="k">law-of-cosines check</td><td id="triLOC">—</td></tr>
+    </table>
+    <div class="btns">
+      <button id="btnTests" type="button">Run self-tests</button>
+      <button id="btnRandom" type="button">Random pair</button>
+      <button id="btnTri" type="button">Random triangle</button>
+      <button id="btnClear" type="button">Clear</button>
+    </div>
+    <h2>Self-test output</h2>
+    <pre id="testOut">not run yet</pre>
+  </aside>
+</main>
+<footer>Static page: no backend, no build step. Vertices are stored in the URL hash so views can be shared. Coordinates are math coordinates (x right, y up) inside the unit disk. In the Poincaré disk the model is conformal, so hyperbolic angles equal Euclidean tangent angles.</footer>
+<script src="app.js"></script>
+</body>
+</html>
