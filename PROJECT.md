@@ -156,8 +156,12 @@ sandbox tool or `node` with a small harness.
 - **Run locally**: open `index.html` in any browser (double-click / `file://` works —
   no server needed). Or serve statically if desired (e.g. `python3 -m http.server`).
 - **Test**: in-page self-tests (above); optionally the headless harness described above.
-- **Deploy**: push the project root (`index.html`, `style.css`, `app.js`) to the GitHub
-  Pages source (e.g. `main` with Pages enabled, or a `gh-pages` branch). No build step;
-  `index.html` is the entry point.
+- **Deploy**: the folder is a git repo on branch `main` with remote
+  `origin = https://github.com/msmathcomp/HyperbolicViewer.git` (local commit rebased on top
+  of the repo's initial README commit). Push with `git push -u origin main` (needs a PAT /
+  `gh auth login` / SSH key — password auth is disabled), then enable Pages via repo
+  Settings → Pages → "Deploy from a branch" → `main`, folder `/ (root)`. Site URL:
+  `https://msmathcomp.github.io/HyperbolicViewer/`. Later changes: edit, commit, push —
+  Pages redeploys automatically. No build step; `index.html` is the entry point.
 - **Editing**: keep this file current after significant tasks — record what is implemented
   and tested vs. planned, and keep the self-test count in sync with `runSelfTests`.
